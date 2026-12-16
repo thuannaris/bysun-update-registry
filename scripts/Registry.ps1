@@ -68,7 +68,7 @@ function Get-App([string] $AppId, [switch] $Demo) {
     foreach ($entry in $apps) {
         Assert-Fields $entry @('appId','entryPoint')
         Assert-AppId $entry.appId
-        if (!$seen.Add($entry.appId) -or $entry.entryPoint -cnotmatch '\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\.exe\z') {
+        if (!$seen.Add($entry.appId) -or $entry.entryPoint -cnotmatch '\A[A-Za-z0-9_-][A-Za-z0-9_. -]*\.exe\z') {
             throw 'Invalid or duplicate application mapping.'
         }
     }
@@ -151,3 +151,4 @@ function Get-NewPayload([object[]] $Releases) {
         releases = @($Releases | Sort-Object -Property appId,channel)
     } | ConvertTo-Json -Depth 8 -Compress
 }
+
