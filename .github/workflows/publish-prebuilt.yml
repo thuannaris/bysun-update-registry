@@ -1,0 +1,57 @@
+name: Publish verified BYSUN PDF release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version of the prepared draft
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of the prepared ZIP
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bysun-registry-publication
+  queue: max
+
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: registry-production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download and verify the prepared ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PDF_VERSION: ${{ inputs.version }}
+          PDF_SHA256: ${{ inputs.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:PDF_VERSION -notmatch '^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$' -or
+              $env:PDF_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Invalid stable version or SHA-256.' }
+          $name = "bysun-pdf-$env:PDF_VERSION.zip"
+          $tag = "bysun-pdf-v$env:PDF_VERSION"
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $name --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Could not download the prepared Release asset.' }
+          $actual = (Get-FileHash -LiteralPath (Join-Path $env:RUNNER_TEMP $name) -Algorithm SHA256).Hash
+          if ($actual -ne $env:PDF_SHA256) { throw 'The uploaded ZIP did not match the confirmed SHA-256.' }
+      - name: Publish release and sign manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PDF_VERSION: ${{ inputs.version }}
+          BYSUN_MANIFEST_PRIVATE_KEY_PEM: ${{ secrets.BYSUN_MANIFEST_PRIVATE_KEY_PEM }}
+        run: |
+          ./scripts/Release.ps1 -AppId bysun-pdf -Version $env:PDF_VERSION -Commit $env:GITHUB_SHA -Package (Join-Path $env:RUNNER_TEMP "bysun-pdf-$env:PDF_VERSION.zip") -PublicKeyPath ./keys/registry.public.pem

@@ -1,0 +1,11 @@
+artifacts/
+**/bin/
+**/obj/
+*.pem
+*.pfx
+!keys/*.public.pem
+
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
