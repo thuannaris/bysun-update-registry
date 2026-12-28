@@ -25,7 +25,7 @@ function Invoke-RegistryRelease {
     if ($repository -cnotmatch '\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z') { throw 'Invalid GitHub repository.' }
     $url = "https://github.com/$repository/releases/download/$tag/$assetName"
     $notePath = Join-Path $script:RegistryRoot "apps/$AppId/notes/$Version.md"
-    $notes = (Get-Content -LiteralPath $notePath -Raw).Trim()
+    $notes = ((Get-Content -LiteralPath $notePath -Raw) -replace "\r\n", "`n").Trim()
     if (!$notes -or $notes.Length -gt 32768) { throw 'Missing or oversized release notes.' }
     $publicKey = Get-Content -LiteralPath $PublicKeyPath -Raw
     $state = Get-RegistryState $publicKey
